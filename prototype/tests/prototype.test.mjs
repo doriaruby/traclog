@@ -30,6 +30,26 @@ test("visual system defines required tokens and responsive breakpoint", () => {
   assert.match(css, /@media\s*\(max-width:\s*820px\)/);
 });
 
+test("theme matches the approved flomo green palette and uses no serif fonts", () => {
+  const requiredTokens = [
+    ["canvas", "#f5f7f6"],
+    ["surface-solid", "#fff"],
+    ["ink", "#24282b"],
+    ["sage", "#2dcc78"],
+    ["sage-dark", "#179e56"],
+    ["sage-soft", "#dff8e9"],
+    ["amber", "#f4b83f"],
+    ["terracotta", "#f27764"],
+    ["blue", "#4d7df3"]
+  ];
+
+  for (const [token, value] of requiredTokens) {
+    assert.match(css, new RegExp(`--${token}:\\s*${value}`, "i"));
+  }
+  assert.doesNotMatch(css, /Songti SC|STSong|Noto Serif CJK SC|,\s*serif/);
+  assert.match(css, /--display-font:\s*"PingFang SC",\s*"Avenir Next",\s*sans-serif/);
+});
+
 test("task completion updates summary deterministically", () => {
   const tasks = [{ id: "a", done: true }, { id: "b", done: false }, { id: "c", done: false }];
   assert.deepEqual(computeTaskSummary(tasks), { done: 1, total: 3, percent: 33 });
