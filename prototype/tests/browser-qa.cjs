@@ -37,7 +37,11 @@ async function assertCoreCardsInsideViewport(page) {
     headless: true,
     executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   });
-  const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const desktop = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+    deviceScaleFactor: 1,
+    reducedMotion: "reduce"
+  });
   const consoleErrors = [];
   desktop.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text());
@@ -73,7 +77,11 @@ async function assertCoreCardsInsideViewport(page) {
 
   assert.deepEqual(consoleErrors, [], `browser errors: ${consoleErrors.join(" | ")}`);
 
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    reducedMotion: "reduce"
+  });
   const mobileErrors = [];
   mobile.on("console", (message) => {
     if (message.type() === "error") mobileErrors.push(message.text());
