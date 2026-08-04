@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { computeTaskSummary, toggleTaskState, createCaptureItem } from "../app.js";
 
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
@@ -27,4 +28,19 @@ test("visual system defines required tokens and responsive breakpoint", () => {
     assert.match(css, new RegExp(token));
   }
   assert.match(css, /@media\s*\(max-width:\s*820px\)/);
+});
+
+test("task completion updates summary deterministically", () => {
+  const tasks = [{ id: "a", done: true }, { id: "b", done: false }, { id: "c", done: false }];
+  assert.deepEqual(computeTaskSummary(tasks), { done: 1, total: 3, percent: 33 });
+  assert.deepEqual(computeTaskSummary(toggleTaskState(tasks, "b")), { done: 2, total: 3, percent: 67 });
+});
+
+test("quick capture trims input and preserves target", () => {
+  assert.deepEqual(createCaptureItem("  整理访谈笔记  ", "note", "hub"), {
+    title: "整理访谈笔记",
+    type: "note",
+    target: "hub",
+    status: "inbox"
+  });
 });
