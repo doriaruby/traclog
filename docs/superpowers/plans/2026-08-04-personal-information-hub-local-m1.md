@@ -170,6 +170,7 @@ export const DATABASE_NAME = "personal-information-hub";
 export const STORE_NAMES = ["items", "goals", "projects", "milestones", "relations", "areas", "settings", "meta"];
 export async function openHubDatabase() { /* create schema v1 and indexes */ }
 export async function readAll(db, storeName) { /* readonly transaction */ }
+export async function loadHubData(db) { /* read all seven business stores as one view model */ }
 export async function putRecord(db, storeName, record) { /* one readwrite transaction */ }
 export async function putRecords(db, recordsByStore) { /* one transaction across supplied stores */ }
 export async function initializeDatabase(db, seedData) { /* atomically seed once using meta.initialized */ }
