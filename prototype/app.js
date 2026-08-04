@@ -9,7 +9,8 @@ import {
   getTodayItems,
   markDeleted,
   reopenTask,
-  searchHub
+  searchHub,
+  validateBackup
 } from "./modules/model.js";
 import { createSeedData } from "./modules/seed.js";
 import {
@@ -488,6 +489,11 @@ if (typeof document !== "undefined") {
     const preview = document.querySelector("#import-preview");
     try {
       const backup = JSON.parse(await file.text());
+      const validation = validateBackup(backup);
+      if (!validation.ok) {
+        preview.textContent = "导入失败，当前数据未改变";
+        return;
+      }
       preview.textContent = `准备替换 ${Object.values(backup.stores || {}).reduce((sum, records) => sum + (Array.isArray(records) ? records.length : 0), 0)} 条本地数据。`;
       if (!window.confirm("导入会替换当前本地数据，确定继续吗？")) return;
       await replaceDatabase(state.db, backup);

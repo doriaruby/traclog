@@ -67,6 +67,7 @@ async function clearHubDatabase(page) {
   await desktop.locator(".topbar .capture-trigger").click();
   await desktop.locator("#capture-input").fill("持久化检查");
   await desktop.locator("#capture-form button[type='submit']").click();
+  await desktop.waitForFunction(() => document.querySelector("#inbox-badge")?.textContent.trim() === "3");
   await desktop.reload({ waitUntil: "networkidle" });
   const persistedTitles = await desktop.evaluate(() => new Promise((resolve, reject) => {
     const request = indexedDB.open("personal-information-hub");
@@ -115,6 +116,54 @@ async function clearHubDatabase(page) {
   assert.equal(await desktop.locator("#ai-digest").isVisible(), false);
   await desktop.locator("#toast-action").click();
   await desktop.locator("#ai-digest").waitFor({ state: "visible" });
+
+  await desktop.locator("[data-view='inbox']").click();
+  await desktop.locator("#inbox-query").fill("补充收件箱批量确认规则");
+  await desktop.locator("#inbox-items input[type='checkbox']").first().check();
+  await desktop.locator("[data-action='archive-selected']").click();
+  await desktop.locator("[data-view='inbox']").click();
+  await desktop.locator("#inbox-status-filter").selectOption("filed");
+  await desktop.locator("#inbox-items").getByText("补充收件箱批量确认规则").waitFor({ state: "visible" });
+  await desktop.locator("#inbox-items input[type='checkbox']").first().check();
+  await desktop.locator("[data-action='delete-selected']").click();
+  await desktop.locator("#toast-action").click();
+  await desktop.locator("#inbox-items").getByText("补充收件箱批量确认规则").waitFor({ state: "visible" });
+
+  await desktop.locator("[data-view='goals']").click();
+  await desktop.locator("[data-action='create-goal']").click();
+  await desktop.locator("#goal-title").fill("完成本地 M1");
+  await desktop.locator("#goal-completion-criteria").fill("三个里程碑全部完成");
+  await desktop.locator("#goal-form").evaluate((form) => form.requestSubmit());
+  await desktop.locator("[data-goal-title='完成本地 M1']").waitFor({ state: "visible" });
+  await desktop.locator("[data-goal-title='完成本地 M1']").click();
+  await desktop.locator("[data-action='create-milestone']").click();
+  await desktop.locator("#milestone-title").fill("建立数据层");
+  await desktop.locator("#milestone-form").evaluate((form) => form.requestSubmit());
+  await desktop.locator("[data-action='toggle-milestone']").last().check();
+  await desktop.waitForFunction(() => document.querySelector("#goal-detail")?.textContent.includes("100%"));
+  assert.match(await desktop.locator("#goal-detail").textContent(), /100%/);
+
+  await desktop.locator("[data-view='library']").click();
+  await desktop.locator("[data-action='create-resource']").click();
+  await desktop.locator("#capture-input").fill("IndexedDB 资料");
+  await desktop.locator("#capture-form button[type='submit']").click();
+  await desktop.locator("#library-items").getByText("IndexedDB 资料").waitFor({ state: "visible" });
+  await desktop.locator(".search-trigger").click();
+  await desktop.locator("#global-search-input").fill("IndexedDB");
+  await desktop.locator("#global-search-results [data-action='open-search-result']").first().click();
+  assert.equal(await desktop.locator("[data-panel='library']").isVisible(), true);
+
+  await desktop.locator("[data-view='settings']").click();
+  const downloadPromise = desktop.waitForEvent("download");
+  await desktop.locator("[data-action='export-data']").click();
+  assert.match((await downloadPromise).suggestedFilename(), /personal-information-hub-backup\.json/);
+  await desktop.locator("#module-preferences input[value='digest']").uncheck();
+  await desktop.reload({ waitUntil: "networkidle" });
+  assert.equal(await desktop.locator("#ai-digest").isVisible(), false);
+  await desktop.locator("[data-view='settings']").click();
+  await desktop.locator("#backup-input").setInputFiles({ name: "invalid.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await desktop.locator("#import-preview").waitFor({ state: "visible" });
+  assert.match(await desktop.locator("#import-preview").textContent(), /导入失败/);
 
   assert.deepEqual(consoleErrors, [], `browser errors: ${consoleErrors.join(" | ")}`);
 

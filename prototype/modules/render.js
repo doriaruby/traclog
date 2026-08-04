@@ -11,7 +11,8 @@ export function escapeHtml(value) {
 
 function formatTime(value) {
   if (!value) return "稍后";
-  return new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
+  const rawTime = String(value).match(/T(\d{2}:\d{2})/);
+  return rawTime ? rawTime[1] : new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
 }
 
 function formatRelative(value) {
