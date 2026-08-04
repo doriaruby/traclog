@@ -4,8 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f3f0e7">
-    <title>栖光 · 个人信息聚合台</title>
+    <title>Traclog · 迹录</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23e4eddc'/%3E%3Cpath d='M16 26v-10M16 17c-6 0-9-3-9-9 6 0 9 3 9 9Zm0 0c0-6 3-9 9-9 0 6-3 9-9 9Z' fill='none' stroke='%233f5745' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@700&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
@@ -83,10 +86,10 @@
     <div class="app-shell">
       <aside class="sidebar" aria-label="主导航">
         <div class="brand">
-          <span class="brand-mark"><svg><use href="#icon-sprout"></use></svg></span>
+          <span class="brand-mark"><img src="assets/traclog.svg" alt=""></span>
           <span>
-            <strong>栖光</strong>
-            <small>个人信息聚合台</small>
+            <strong>Traclog</strong>
+            <small>迹录</small>
           </span>
         </div>
 
@@ -137,8 +140,8 @@
         <span id="app-status" class="sr-only" aria-live="polite"></span>
         <header class="topbar">
           <div class="mobile-brand">
-            <span class="brand-mark"><svg><use href="#icon-sprout"></use></svg></span>
-            <strong>栖光</strong>
+            <span class="brand-mark"><img src="assets/traclog.svg" alt=""></span>
+            <strong>Traclog</strong>
           </div>
           <button class="search-trigger" type="button" aria-label="搜索资料">
             <svg><use href="#icon-search"></use></svg>
@@ -425,6 +428,6 @@
       <button id="toast-action" type="button" hidden>撤销</button>
     </div>
 
-    <script type="module" src="./app.js"></script>
+    <script src="./app.bundle.js"></script>
   </body>
 </html>
