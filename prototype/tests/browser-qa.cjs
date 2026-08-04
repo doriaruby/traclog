@@ -1,0 +1,98 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { mkdirSync } = require("node:fs");
+const { chromium } = require("playwright");
+
+const baseUrl = "http://127.0.0.1:4173";
+const artifactPath = path.resolve(__dirname, "../artifacts/personal-information-hub-today.png");
+const mobileArtifactPath = path.resolve(__dirname, "../artifacts/personal-information-hub-mobile.png");
+mkdirSync(path.dirname(artifactPath), { recursive: true });
+
+async function assertNoHorizontalOverflow(page, label) {
+  const dimensions = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    root: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth
+  }));
+  assert.ok(dimensions.root <= dimensions.viewport, `${label}: root overflows ${JSON.stringify(dimensions)}`);
+  assert.ok(dimensions.body <= dimensions.viewport, `${label}: body overflows ${JSON.stringify(dimensions)}`);
+}
+
+async function assertCoreCardsInsideViewport(page) {
+  const boxes = await page.locator("#day-timeline, #today-tasks, #goal-momentum, #ai-digest, #inbox-preview").evaluateAll((cards) => (
+    cards.map((card) => {
+      const box = card.getBoundingClientRect();
+      return { id: card.id, left: box.left, right: box.right, width: box.width };
+    })
+  ));
+  for (const box of boxes) {
+    assert.ok(box.left >= 0, `${box.id} starts outside viewport`);
+    assert.ok(box.right <= 1440, `${box.id} ends outside viewport`);
+    assert.ok(box.width > 260, `${box.id} is unexpectedly narrow`);
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  });
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const consoleErrors = [];
+  desktop.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  desktop.on("pageerror", (error) => consoleErrors.push(error.message));
+
+  await desktop.goto(baseUrl, { waitUntil: "networkidle" });
+  await desktop.locator("#day-timeline").waitFor({ state: "visible" });
+  await assertNoHorizontalOverflow(desktop, "desktop");
+  await assertCoreCardsInsideViewport(desktop);
+  await desktop.screenshot({ path: artifactPath, fullPage: false });
+
+  await desktop.locator("[data-task-id='prototype'] input").check({ force: true });
+  await desktop.locator("#metric-task-count").waitFor({ state: "visible" });
+  assert.equal((await desktop.locator("#metric-task-count").textContent()).trim(), "2 / 4");
+
+  await desktop.locator("[data-goal='run']").click();
+  await desktop.locator("[data-goal-panel='run']").waitFor({ state: "visible" });
+  assert.match(await desktop.locator("[data-goal-panel='run']").textContent(), /恢复跑步习惯/);
+
+  await desktop.locator(".topbar .capture-trigger").click();
+  await desktop.locator("#capture-input").fill("补充收件箱批量确认规则");
+  await desktop.locator("#capture-target").selectOption("hub");
+  await desktop.locator("#capture-form button[type='submit']").click();
+  assert.equal((await desktop.locator("#inbox-badge").textContent()).trim(), "9");
+  assert.match(await desktop.locator("#inbox-list .inbox-item").first().textContent(), /补充收件箱批量确认规则/);
+
+  await desktop.locator("#ai-digest .module-menu").click();
+  await desktop.waitForTimeout(220);
+  assert.equal(await desktop.locator("#ai-digest").isVisible(), false);
+  await desktop.locator("#toast-action").click();
+  await desktop.locator("#ai-digest").waitFor({ state: "visible" });
+
+  assert.deepEqual(consoleErrors, [], `browser errors: ${consoleErrors.join(" | ")}`);
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const mobileErrors = [];
+  mobile.on("console", (message) => {
+    if (message.type() === "error") mobileErrors.push(message.text());
+  });
+  mobile.on("pageerror", (error) => mobileErrors.push(error.message));
+  await mobile.goto(baseUrl, { waitUntil: "networkidle" });
+  await mobile.locator("#day-timeline").waitFor({ state: "visible" });
+  await assertNoHorizontalOverflow(mobile, "mobile");
+
+  const mobileNav = await mobile.locator(".sidebar").boundingBox();
+  assert.ok(mobileNav, "mobile navigation is visible");
+  assert.ok(mobileNav.y > 770, `mobile navigation should be fixed to bottom, got y=${mobileNav.y}`);
+  assert.ok((await mobile.locator(".metrics-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)) === 2);
+  assert.deepEqual(mobileErrors, [], `mobile browser errors: ${mobileErrors.join(" | ")}`);
+  await mobile.screenshot({ path: mobileArtifactPath, fullPage: false });
+
+  await browser.close();
+  process.stdout.write("Browser QA passed: desktop 1440x1000, mobile 390x844, interactions and screenshot verified.\n");
+})().catch((error) => {
+  process.stderr.write(`${error.stack}\n`);
+  process.exitCode = 1;
+});
