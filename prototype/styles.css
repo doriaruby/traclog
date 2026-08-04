@@ -2284,3 +2284,18 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (max-width: 820px) {
+  .page-heading { align-items: flex-start; flex-direction: column; margin-bottom: 18px; }
+  .page-heading .primary-button { width: 100%; }
+  .preview-panel { padding: 8vh 16px 110px; }
+  .preview-panel::before { width: 52px; height: 52px; margin-bottom: 22px; border-radius: 18px 18px 18px 6px; }
+  .goal-page-grid, .settings-grid { grid-template-columns: 1fr; }
+  .filter-bar { align-items: stretch; }
+  .filter-bar input, .filter-bar select { flex: 1 1 100%; width: 100%; }
+  .inbox-action-bar { justify-content: stretch; }
+  .inbox-action-bar span { flex-basis: 100%; margin-right: 0; }
+  .inbox-action-bar button { flex: 1; }
+  .capture-dialog { top: auto; right: 0; bottom: 0; left: 0; width: 100%; max-width: none; margin: 0; border-right: 0; border-bottom: 0; border-left: 0; border-radius: 22px 22px 0 0; }
+  .review-summary-grid { grid-template-columns: 1fr 1fr; }
+}

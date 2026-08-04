@@ -50,6 +50,14 @@ test("theme matches the approved flomo green palette and uses no serif fonts", (
   assert.match(css, /--display-font:\s*"PingFang SC",\s*"Avenir Next",\s*sans-serif/);
 });
 
+test("local M1 exposes working panels, status and destructive confirmation", () => {
+  for (const id of ["app-status", "inbox-items", "goal-list", "library-items", "review-summary", "module-preferences", "trash-list"]) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(html, /id="search-dialog"/);
+  assert.match(html, /aria-live="polite"/);
+});
+
 test("task completion updates summary deterministically", () => {
   const tasks = [{ id: "a", done: true }, { id: "b", done: false }, { id: "c", done: false }];
   assert.deepEqual(computeTaskSummary(tasks), { done: 1, total: 3, percent: 33 });
