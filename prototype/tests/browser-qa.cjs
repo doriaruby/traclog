@@ -94,13 +94,14 @@ async function clearHubDatabase(page) {
   await assertCoreCardsInsideViewport(desktop);
   await desktop.screenshot({ path: artifactPath, fullPage: false });
 
-  await desktop.locator("[data-task-id='prototype'] input").check({ force: true });
+  await desktop.locator("[data-task-id='task-m1'] input").check({ force: true });
   await desktop.locator("#metric-task-count").waitFor({ state: "visible" });
-  assert.equal((await desktop.locator("#metric-task-count").textContent()).trim(), "2 / 4");
+  await desktop.waitForFunction(() => document.querySelector("#metric-task-count")?.textContent.trim() === "2 / 3");
+  assert.equal((await desktop.locator("#metric-task-count").textContent()).trim(), "2 / 3");
 
-  await desktop.locator("[data-goal='run']").click();
-  await desktop.locator("[data-goal-panel='run']").waitFor({ state: "visible" });
-  assert.match(await desktop.locator("[data-goal-panel='run']").textContent(), /恢复跑步习惯/);
+  await desktop.locator("[data-goal='goal-run']").click();
+  await desktop.locator("[data-goal-panel='goal-run']").waitFor({ state: "visible" });
+  assert.match(await desktop.locator("[data-goal-panel='goal-run']").textContent(), /恢复跑步习惯/);
 
   await desktop.locator(".topbar .capture-trigger").click();
   await desktop.locator("#capture-input").fill("补充收件箱批量确认规则");

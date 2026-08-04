@@ -90,6 +90,10 @@ export function createMilestone(input = {}) {
   };
 }
 
+export function relationKey(relation) {
+  return `${relation.fromId}:${relation.toType}:${relation.toId}:${relation.relationType || "supports"}`;
+}
+
 export function createRelation(input = {}) {
   if (input.fromType && input.fromType !== "item") throw new Error("关联来源无效");
   if (!["goal", "project"].includes(input.toType)) throw new Error("关联目标无效");
@@ -136,6 +140,28 @@ function withinLastWeek(value, now) {
   const timestamp = new Date(value).getTime();
   const end = new Date(now).getTime();
   return timestamp <= end && timestamp >= end - (7 * 24 * 60 * 60 * 1000);
+}
+
+export function completeTask(task, now = new Date().toISOString()) {
+  if (task.kind && task.kind !== "task") throw new Error("只有任务可以完成");
+  return { ...task, status: "done", completedAt: now, updatedAt: now };
+}
+
+export function reopenTask(task, now = new Date().toISOString()) {
+  if (task.kind && task.kind !== "task") throw new Error("只有任务可以恢复");
+  return { ...task, status: "open", completedAt: null, updatedAt: now };
+}
+
+export function getTodayItems(items, now = new Date().toISOString()) {
+  const tasks = (items || []).filter((item) => item.kind === "task" && !item.deletedAt);
+  return {
+    timeline: tasks
+      .filter((item) => sameDate(item.scheduledAt, now))
+      .sort((left, right) => new Date(left.scheduledAt) - new Date(right.scheduledAt)),
+    later: tasks
+      .filter((item) => !item.scheduledAt && item.status !== "done")
+      .sort((left, right) => new Date(left.createdAt || 0) - new Date(right.createdAt || 0))
+  };
 }
 
 export function summarizeReview(items, now = new Date().toISOString()) {

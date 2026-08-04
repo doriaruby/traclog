@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createItem, createGoal, createProject, createMilestone,
-  calculateGoalProgress, filterItems, summarizeReview, validateBackup
+  calculateGoalProgress, filterItems, summarizeReview, validateBackup,
+  completeTask, reopenTask, getTodayItems
 } from "../modules/model.js";
 import { createSeedData } from "../modules/seed.js";
 
@@ -56,4 +57,22 @@ test("seed data contains the local hub's core collections", () => {
     assert.ok(seed[store].length > 0, `${store} should not be empty`);
   }
   assert.equal(seed.items.filter((item) => item.kind === "task").length, 3);
+});
+
+test("completing and reopening a task retains its scheduled time", () => {
+  const task = { id: "t1", kind: "task", status: "open", scheduledAt: "2026-08-04T09:30:00.000Z", completedAt: null, deletedAt: null };
+  const done = completeTask(task, "2026-08-04T10:00:00.000Z");
+  assert.equal(done.status, "done");
+  assert.equal(done.scheduledAt, task.scheduledAt);
+  assert.equal(done.completedAt, "2026-08-04T10:00:00.000Z");
+  assert.equal(reopenTask(done, "2026-08-04T10:10:00.000Z").completedAt, null);
+});
+
+test("today groups scheduled work separately from later work", () => {
+  const result = getTodayItems([
+    { id: "time", kind: "task", status: "open", scheduledAt: "2026-08-04T09:30:00.000Z", deletedAt: null },
+    { id: "later", kind: "task", status: "open", scheduledAt: null, deletedAt: null }
+  ], "2026-08-04T12:00:00.000Z");
+  assert.deepEqual(result.timeline.map((item) => item.id), ["time"]);
+  assert.deepEqual(result.later.map((item) => item.id), ["later"]);
 });
