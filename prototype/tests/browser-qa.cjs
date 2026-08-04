@@ -50,6 +50,17 @@ async function assertCoreCardsInsideViewport(page) {
 
   await desktop.goto(baseUrl, { waitUntil: "networkidle" });
   await desktop.locator("#day-timeline").waitFor({ state: "visible" });
+  const renderedTheme = await desktop.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return {
+      canvas: root.getPropertyValue("--canvas").trim().toLowerCase(),
+      green: root.getPropertyValue("--sage").trim().toLowerCase(),
+      displayFont: root.getPropertyValue("--display-font")
+    };
+  });
+  assert.equal(renderedTheme.canvas, "#f5f7f6");
+  assert.equal(renderedTheme.green, "#2dcc78");
+  assert.doesNotMatch(renderedTheme.displayFont, /Songti|STSong|Noto Serif|(^|,\s*)serif(\s|,|$)/i);
   await assertNoHorizontalOverflow(desktop, "desktop");
   await assertCoreCardsInsideViewport(desktop);
   await desktop.screenshot({ path: artifactPath, fullPage: false });
