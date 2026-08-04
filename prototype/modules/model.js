@@ -164,6 +164,18 @@ export function getTodayItems(items, now = new Date().toISOString()) {
   };
 }
 
+export function markDeleted(record, now = new Date().toISOString()) {
+  return { ...record, deletedAt: now, updatedAt: now };
+}
+
+export function searchHub(data, query) {
+  const needle = String(query || "").trim().toLocaleLowerCase();
+  if (needle.length < 2) return [];
+  const itemMatches = (data.items || []).filter((item) => !item.deletedAt && `${item.title || ""}\n${item.content || ""}`.toLocaleLowerCase().includes(needle)).map((item) => ({ ...item, resultType: "item", titleMatch: String(item.title || "").toLocaleLowerCase().includes(needle) }));
+  const goalMatches = (data.goals || []).filter((goal) => !goal.deletedAt && `${goal.title || ""}\n${goal.description || ""}`.toLocaleLowerCase().includes(needle)).map((goal) => ({ ...goal, resultType: "goal", titleMatch: String(goal.title || "").toLocaleLowerCase().includes(needle) }));
+  return [...itemMatches, ...goalMatches].sort((left, right) => Number(right.titleMatch) - Number(left.titleMatch) || new Date(right.updatedAt || 0) - new Date(left.updatedAt || 0));
+}
+
 export function summarizeReview(items, now = new Date().toISOString()) {
   const active = (items || []).filter((item) => !item.deletedAt);
   const today = active.filter((item) => sameDate(item.createdAt, now) || sameDate(item.completedAt, now));

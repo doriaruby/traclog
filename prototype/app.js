@@ -1,9 +1,15 @@
 import {
   completeTask,
+  createGoal,
   createItem,
+  createMilestone,
+  createProject,
   createRelation,
+  filterItems,
   getTodayItems,
-  reopenTask
+  markDeleted,
+  reopenTask,
+  searchHub
 } from "./modules/model.js";
 import { createSeedData } from "./modules/seed.js";
 import {
@@ -11,9 +17,14 @@ import {
   loadHubData,
   openHubDatabase,
   putRecord,
-  putRecords
+  putRecords,
+  exportDatabase,
+  replaceDatabase,
+  restoreRecord,
+  clearBusinessData
 } from "./modules/database.js";
 import {
+  escapeHtml,
   renderGoals,
   renderInbox,
   renderLibrary,
@@ -42,6 +53,9 @@ if (typeof document !== "undefined") {
     data: null,
     db: null,
     selectedCaptureType: "note",
+    goalId: null,
+    inbox: { query: "", kind: "all", status: "inbox", selected: new Set() },
+    library: { query: "", kind: "all" },
     toastTimer: null,
     toastActionHandler: null
   };
@@ -108,6 +122,49 @@ if (typeof document !== "undefined") {
     document.querySelectorAll(".nav-item[data-view='inbox'] .nav-count").forEach((badge) => { badge.textContent = String(today.metrics.inbox); });
   }
 
+  function renderInboxPage() {
+    const list = document.querySelector("#inbox-items");
+    if (!list || !state.data) return;
+    const filtered = filterItems(state.data.items, state.data.relations, state.inbox);
+    list.innerHTML = renderInbox({ ...state.data, items: filtered });
+    state.inbox.selected.forEach((id) => {
+      const checkbox = list.querySelector(`[data-item-select='${CSS.escape(id)}']`);
+      if (checkbox) checkbox.checked = true;
+    });
+    const count = document.querySelector("#inbox-selection-count");
+    if (count) count.textContent = `已选 ${state.inbox.selected.size} 条`;
+  }
+
+  function renderLibraryPage() {
+    const list = document.querySelector("#library-items");
+    if (!list || !state.data) return;
+    const query = state.library.query.toLocaleLowerCase();
+    const items = state.data.items.filter((item) => !item.deletedAt && ["note", "resource"].includes(item.kind) && (state.library.kind === "all" || item.kind === state.library.kind) && `${item.title}\n${item.content}`.toLocaleLowerCase().includes(query));
+    list.innerHTML = renderLibrary({ ...state.data, items });
+  }
+
+  function renderTrashPage() {
+    const list = document.querySelector("#trash-list");
+    if (!list || !state.data) return;
+    const deleted = [
+      ...state.data.items.filter((item) => item.deletedAt).map((item) => ({ ...item, store: "items" })),
+      ...state.data.goals.filter((item) => item.deletedAt).map((item) => ({ ...item, store: "goals" })),
+      ...state.data.projects.filter((item) => item.deletedAt).map((item) => ({ ...item, store: "projects" }))
+    ];
+    list.innerHTML = deleted.length ? deleted.map((item) => `<div class="trash-row"><span>${escapeHtml(item.title)}</span><button type="button" data-action="restore-trash" data-trash-store="${item.store}" data-trash-id="${item.id}">恢复</button></div>`).join("") : "<p class=\"muted-copy\">回收站是空的。</p>";
+  }
+
+  function applyModulePreferences() {
+    const setting = state.data?.settings.find((item) => item.id === "visible-modules");
+    const visible = setting?.value || ["timeline", "tasks", "goals", "digest", "inbox"];
+    const moduleMap = { timeline: "#day-timeline", tasks: "#today-tasks", goals: "#goal-momentum", digest: "#ai-digest", inbox: "#inbox-preview" };
+    Object.entries(moduleMap).forEach(([key, selector]) => {
+      const node = document.querySelector(selector);
+      if (node) node.hidden = !visible.includes(key);
+    });
+    document.querySelectorAll("#module-preferences input").forEach((input) => { input.checked = visible.includes(input.value); });
+  }
+
   function renderApp() {
     if (!state.data) return;
     const today = renderToday(state.data, new Date().toISOString());
@@ -130,15 +187,15 @@ if (typeof document !== "undefined") {
     const settingsPanel = document.querySelector("[data-panel='settings']");
     if (inboxPanel) {
       const list = inboxPanel.querySelector("#inbox-items");
-      if (list) list.innerHTML = renderInbox(state.data);
+      if (list) renderInboxPage();
     }
     if (goalsPanel) {
       const list = goalsPanel.querySelector("#goal-list");
-      if (list) list.innerHTML = renderGoals(state.data);
+      if (list) list.innerHTML = renderGoals(state.data, state.goalId);
     }
     if (libraryPanel) {
       const list = libraryPanel.querySelector("#library-items");
-      if (list) list.innerHTML = renderLibrary(state.data);
+      if (list) renderLibraryPage();
     }
     if (reviewPanel) {
       const summary = reviewPanel.querySelector("#review-summary");
@@ -147,7 +204,9 @@ if (typeof document !== "undefined") {
     if (settingsPanel) {
       const summary = settingsPanel.querySelector("#settings-summary");
       if (summary) summary.innerHTML = renderSettings(state.data);
+      renderTrashPage();
     }
+    applyModulePreferences();
   }
 
   async function refreshData() {
@@ -175,6 +234,7 @@ if (typeof document !== "undefined") {
       state.db = await openHubDatabase();
       await initializeDatabase(state.db, createSeedData(new Date().toISOString()));
       state.data = await loadHubData(state.db);
+      state.goalId ||= state.data.goals.find((goal) => !goal.deletedAt)?.id || null;
       setAppStatus("本地数据已就绪");
       renderApp();
     } catch (error) {
@@ -187,7 +247,10 @@ if (typeof document !== "undefined") {
   document.querySelectorAll(".nav-back").forEach((button) => button.addEventListener("click", () => switchView("today")));
   document.querySelector(".dialog-close")?.addEventListener("click", closeCaptureDialog);
   document.querySelector(".dialog-cancel")?.addEventListener("click", closeCaptureDialog);
-  document.querySelector(".search-trigger")?.addEventListener("click", () => showToast("搜索会在资料库页面中展开"));
+  document.querySelector(".search-trigger")?.addEventListener("click", () => {
+    document.querySelector("#search-dialog")?.showModal();
+    document.querySelector("#global-search-input")?.focus();
+  });
   document.querySelector("[aria-label='通知']")?.addEventListener("click", () => showToast("今天没有需要立即处理的通知"));
   document.querySelector(".avatar-button")?.addEventListener("click", () => showToast("个人菜单会在设置页面中展开"));
   document.querySelectorAll(".type-chip").forEach((chip) => chip.addEventListener("click", () => openCaptureDialog(chip.dataset.type)));
@@ -200,13 +263,136 @@ if (typeof document !== "undefined") {
     const captureTrigger = event.target.closest(".capture-trigger");
     if (captureTrigger) {
       event.preventDefault();
-      openCaptureDialog(captureTrigger.dataset.action === "create-task" ? "task" : "note");
+      const captureMode = captureTrigger.dataset.action === "create-task" ? "task" : captureTrigger.dataset.action === "create-resource" ? "resource" : "note";
+      openCaptureDialog(captureMode);
+      return;
+    }
+    const itemTrigger = event.target.closest("[data-item-id]");
+    if (itemTrigger && !event.target.closest("[data-item-select]") && state.data) {
+      const item = state.data.items.find((candidate) => candidate.id === itemTrigger.dataset.itemId);
+      if (item) {
+        document.querySelector("#item-id").value = item.id;
+        document.querySelector("#item-title").value = item.title;
+        document.querySelector("#item-content").value = item.content || "";
+        document.querySelector("#item-kind").value = item.kind;
+        document.querySelector("#item-dialog")?.showModal();
+      }
       return;
     }
     const targetView = event.target.closest("[data-target-view]")?.dataset.targetView;
     if (targetView) {
       event.preventDefault();
       switchView(targetView);
+      return;
+    }
+    const action = event.target.closest("[data-action]")?.dataset.action;
+    if (action === "close-dialog") {
+      const dialog = document.querySelector(`#${CSS.escape(event.target.closest("[data-action]").dataset.dialog)}`);
+      if (dialog?.open) dialog.close();
+      return;
+    }
+    if (action === "create-goal") {
+      document.querySelector("#goal-dialog")?.showModal();
+      document.querySelector("#goal-title")?.focus();
+      return;
+    }
+    if (action === "open-goal") {
+      state.goalId = event.target.closest("[data-action='open-goal']").dataset.goalId;
+      renderApp();
+      return;
+    }
+    if (action === "open-search-result") {
+      const result = event.target.closest("[data-action='open-search-result']");
+      if (result.dataset.resultType === "goal") {
+        state.goalId = result.dataset.resultId;
+        switchView("goals");
+      } else {
+        switchView(result.dataset.resultKind === "resource" || result.dataset.resultKind === "note" ? "library" : "inbox");
+      }
+      document.querySelector("#search-dialog")?.close();
+      return;
+    }
+    if (action === "choose-import") {
+      document.querySelector("#backup-input")?.click();
+      return;
+    }
+    if (action === "export-data" && state.db) {
+      try {
+        const backup = await exportDatabase(state.db);
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "personal-information-hub-backup.json";
+        link.click();
+        URL.revokeObjectURL(link.href);
+        showToast("备份已导出");
+      } catch (error) {
+        showToast("导出失败，请重试");
+      }
+      return;
+    }
+    if (action === "clear-data" && state.db) {
+      if (!window.confirm("清空后当前浏览器中的全部内容都会被删除，确定继续吗？")) return;
+      await clearBusinessData(state.db);
+      await refreshData();
+      showToast("本地数据已清空");
+      return;
+    }
+    if (action === "restore-trash" && state.db) {
+      try {
+        await restoreRecord(state.db, event.target.closest("[data-action='restore-trash']").dataset.trashStore, event.target.closest("[data-action='restore-trash']").dataset.trashId);
+        await refreshData();
+        showToast("内容已恢复");
+      } catch (error) {
+        showToast("恢复失败，请重试");
+      }
+      return;
+    }
+    if (action === "create-milestone") {
+      document.querySelector("#milestone-dialog")?.showModal();
+      document.querySelector("#milestone-title")?.focus();
+      return;
+    }
+    if (action === "create-project") {
+      document.querySelector("#project-dialog")?.showModal();
+      document.querySelector("#project-title")?.focus();
+      return;
+    }
+    if (action === "toggle-goal-status" && state.goalId && state.db) {
+      const goal = state.data.goals.find((item) => item.id === state.goalId);
+      if (goal) {
+        await putRecord(state.db, "goals", { ...goal, status: goal.status === "paused" ? "active" : "paused", updatedAt: new Date().toISOString() });
+        await refreshData();
+      }
+      return;
+    }
+    if (action === "archive-selected" || action === "delete-selected") {
+      const selectedIds = [...state.inbox.selected];
+      if (!selectedIds.length || !state.db) {
+        showToast("先选择需要处理的内容");
+        return;
+      }
+      const now = new Date().toISOString();
+      const selectedItems = state.data.items.filter((item) => selectedIds.includes(item.id));
+      try {
+        if (action === "archive-selected") {
+          await putRecords(state.db, { items: selectedItems.map((item) => ({ ...item, status: "filed", updatedAt: now })) });
+          state.inbox.selected.clear();
+          await refreshData();
+          showToast(`已归档 ${selectedIds.length} 条内容`);
+        } else {
+          const deleted = selectedItems.map((item) => markDeleted(item, now));
+          await putRecords(state.db, { items: deleted });
+          state.inbox.selected.clear();
+          await refreshData();
+          showToast(`已移入回收站 ${selectedIds.length} 条内容`, "撤销", async () => {
+            await putRecords(state.db, { items: deleted.map((item) => ({ ...item, deletedAt: null, updatedAt: new Date().toISOString() })) });
+            await refreshData();
+          });
+        }
+      } catch (error) {
+        showToast("保存失败，请重试");
+      }
       return;
     }
     const chip = event.target.closest("[data-goal]");
@@ -250,6 +436,132 @@ if (typeof document !== "undefined") {
     } catch (error) {
       input.checked = !input.checked;
       showToast("保存失败，请重试");
+    }
+  });
+
+  document.addEventListener("change", (event) => {
+    const milestone = event.target.closest("[data-action='toggle-milestone']");
+    if (milestone && state.db) {
+      const existing = state.data.milestones.find((item) => item.id === milestone.dataset.milestoneId);
+      if (existing) {
+        void putRecord(state.db, "milestones", { ...existing, done: milestone.checked, updatedAt: new Date().toISOString() }).then(refreshData);
+      }
+      return;
+    }
+    const checkbox = event.target.closest("[data-item-select]");
+    if (checkbox) {
+      if (checkbox.checked) state.inbox.selected.add(checkbox.dataset.itemSelect);
+      else state.inbox.selected.delete(checkbox.dataset.itemSelect);
+      const count = document.querySelector("#inbox-selection-count");
+      if (count) count.textContent = `已选 ${state.inbox.selected.size} 条`;
+      return;
+    }
+    if (event.target.id === "inbox-kind-filter" || event.target.id === "inbox-status-filter") {
+      state.inbox.kind = document.querySelector("#inbox-kind-filter")?.value || "all";
+      state.inbox.status = document.querySelector("#inbox-status-filter")?.value || "all";
+      renderInboxPage();
+    }
+  });
+  document.querySelector("#inbox-query")?.addEventListener("input", (event) => {
+    state.inbox.query = event.target.value;
+    renderInboxPage();
+  });
+  document.querySelector("#library-query")?.addEventListener("input", (event) => {
+    state.library.query = event.target.value;
+    renderLibraryPage();
+  });
+  document.querySelector("#library-kind-filter")?.addEventListener("change", (event) => {
+    state.library.kind = event.target.value;
+    renderLibraryPage();
+  });
+  document.querySelector("#global-search-input")?.addEventListener("input", (event) => {
+    const results = document.querySelector("#global-search-results");
+    const matches = searchHub(state.data || { items: [], goals: [] }, event.target.value);
+    results.innerHTML = matches.length
+      ? matches.map((result) => `<button class="search-result" type="button" data-action="open-search-result" data-result-id="${escapeHtml(result.id)}" data-result-type="${result.resultType}" data-result-kind="${result.kind || ""}"><strong>${escapeHtml(result.title)}</strong><span>${result.resultType === "goal" ? "目标" : result.kind === "resource" ? "资料" : result.kind === "task" ? "任务" : "想法"}</span></button>`).join("")
+      : event.target.value.length >= 2 ? "<div class=\"empty-state\">没有找到匹配内容</div>" : "";
+  });
+
+  document.querySelector("#backup-input")?.addEventListener("change", async (event) => {
+    const file = event.target.files?.[0];
+    if (!file || !state.db) return;
+    const preview = document.querySelector("#import-preview");
+    try {
+      const backup = JSON.parse(await file.text());
+      preview.textContent = `准备替换 ${Object.values(backup.stores || {}).reduce((sum, records) => sum + (Array.isArray(records) ? records.length : 0), 0)} 条本地数据。`;
+      if (!window.confirm("导入会替换当前本地数据，确定继续吗？")) return;
+      await replaceDatabase(state.db, backup);
+      await refreshData();
+      preview.textContent = "导入完成，当前数据已更新。";
+    } catch (error) {
+      preview.textContent = "导入失败，当前数据未改变";
+    } finally {
+      event.target.value = "";
+    }
+  });
+  document.querySelectorAll("#module-preferences input").forEach((input) => input.addEventListener("change", async () => {
+    const visible = [...document.querySelectorAll("#module-preferences input:checked")].map((item) => item.value);
+    await putRecord(state.db, "settings", { id: "visible-modules", value: visible });
+    const moduleMap = { timeline: "#day-timeline", tasks: "#today-tasks", goals: "#goal-momentum", digest: "#ai-digest", inbox: "#inbox-preview" };
+    Object.entries(moduleMap).forEach(([key, selector]) => { const node = document.querySelector(selector); if (node) node.hidden = !visible.includes(key); });
+  }));
+
+  document.querySelector("#goal-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const goal = createGoal({ title: document.querySelector("#goal-title").value, completionCriteria: document.querySelector("#goal-completion-criteria").value, description: document.querySelector("#goal-description").value });
+      await putRecord(state.db, "goals", goal);
+      state.goalId = goal.id;
+      await refreshData();
+      document.querySelector("#goal-dialog").close();
+      event.target.reset();
+      showToast("目标已创建");
+    } catch (error) {
+      showToast(error.message || "保存失败，请重试");
+    }
+  });
+
+  document.querySelector("#milestone-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const order = state.data.milestones.filter((item) => item.goalId === state.goalId).length + 1;
+      const milestone = createMilestone({ goalId: state.goalId, title: document.querySelector("#milestone-title").value, order });
+      await putRecord(state.db, "milestones", milestone);
+      await refreshData();
+      document.querySelector("#milestone-dialog").close();
+      event.target.reset();
+      showToast("里程碑已创建");
+    } catch (error) {
+      showToast(error.message || "保存失败，请重试");
+    }
+  });
+
+  document.querySelector("#project-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const project = createProject({ goalId: state.goalId, title: document.querySelector("#project-title").value, description: document.querySelector("#project-description").value });
+      await putRecord(state.db, "projects", project);
+      await refreshData();
+      document.querySelector("#project-dialog").close();
+      event.target.reset();
+      showToast("项目已创建");
+    } catch (error) {
+      showToast(error.message || "保存失败，请重试");
+    }
+  });
+
+  document.querySelector("#item-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const id = document.querySelector("#item-id").value;
+    const existing = state.data?.items.find((item) => item.id === id);
+    if (!existing) return;
+    try {
+      await putRecord(state.db, "items", { ...existing, title: document.querySelector("#item-title").value.trim(), content: document.querySelector("#item-content").value, kind: document.querySelector("#item-kind").value, updatedAt: new Date().toISOString() });
+      await refreshData();
+      document.querySelector("#item-dialog").close();
+      showToast("内容已更新");
+    } catch (error) {
+      showToast(error.message || "保存失败，请重试");
     }
   });
 

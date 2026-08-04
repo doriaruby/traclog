@@ -343,28 +343,53 @@
         </section>
 
         <section class="view-panel preview-panel" data-panel="inbox" hidden>
-          <p class="eyebrow">INBOX</p><h1>收件箱</h1><p>这个原型先聚焦“今日”首页。收件箱将在下一轮展开批量确认与来源筛选。</p>
+          <div class="page-heading"><div><p class="eyebrow">INBOX</p><h1>收件箱</h1><p>先保存，再整理。所有还没归属的内容都在这里。</p></div><button class="primary-button capture-trigger" type="button">+ 快速记录</button></div>
+          <div class="filter-bar" role="search"><input id="inbox-query" type="search" placeholder="搜索收件箱"><select id="inbox-kind-filter"><option value="all">全部类型</option><option value="note">想法</option><option value="task">任务</option><option value="resource">资料</option></select><select id="inbox-status-filter"><option value="inbox">待整理</option><option value="filed">已归档</option><option value="all">全部状态</option></select></div>
+          <div class="inbox-action-bar"><span id="inbox-selection-count">已选 0 条</span><button class="secondary-button" type="button" data-action="archive-selected">归档</button><button class="secondary-button" type="button" data-action="delete-selected">删除</button></div>
+          <div class="inbox-page-list" id="inbox-items" aria-live="polite"></div>
           <button class="secondary-button nav-back" type="button">返回今日</button>
         </section>
         <section class="view-panel preview-panel" data-panel="goals" hidden>
-          <p class="eyebrow">GOALS & PROJECTS</p><h1>目标与项目</h1><p>这里将连接目标、项目、任务、真实记录和资料证据。</p>
+          <div class="page-heading"><div><p class="eyebrow">GOALS & PROJECTS</p><h1>目标与项目</h1><p>把任务和记录连接到真实的长期结果。</p></div><button class="primary-button" type="button" data-action="create-goal">+ 新建目标</button></div>
+          <div id="goal-list" class="goal-page-grid"></div>
           <button class="secondary-button nav-back" type="button">返回今日</button>
         </section>
         <section class="view-panel preview-panel" data-panel="library" hidden>
-          <p class="eyebrow">LIBRARY</p><h1>资料库</h1><p>统一浏览笔记、链接、文件与导入资料，并追踪它们服务过哪些目标。</p>
+          <div class="page-heading"><div><p class="eyebrow">LIBRARY</p><h1>资料库</h1><p>统一浏览笔记和链接，知道它们正在服务什么目标。</p></div><button class="primary-button capture-trigger" data-action="create-resource" type="button">+ 保存资料</button></div>
+          <div class="filter-bar"><input id="library-query" type="search" placeholder="搜索资料"><select id="library-kind-filter"><option value="all">全部类型</option><option value="note">想法</option><option value="resource">资料</option></select></div>
+          <div class="inbox-page-list" id="library-items"></div>
           <button class="secondary-button nav-back" type="button">返回今日</button>
         </section>
         <section class="view-panel preview-panel" data-panel="review" hidden>
-          <p class="eyebrow">REVIEW</p><h1>回顾</h1><p>从真实行动中总结时间投入、目标推进和反复延期。</p>
+          <div class="page-heading"><div><p class="eyebrow">REVIEW</p><h1>回顾</h1><p>从真实行动中看见投入、推进和积压。</p></div></div>
+          <div id="review-summary"></div>
           <button class="secondary-button nav-back" type="button">返回今日</button>
         </section>
         <section class="view-panel preview-panel" data-panel="settings" hidden>
-          <p class="eyebrow">SETTINGS</p><h1>设置</h1><p>管理领域、导入规则、隐私范围、本地数据与加密同步。</p>
+          <div class="page-heading"><div><p class="eyebrow">SETTINGS</p><h1>设置</h1><p>管理本地数据、首页偏好和可恢复备份。</p></div></div>
+          <div id="settings-summary"></div>
+          <div class="settings-grid"><article class="settings-card"><h2>首页模块</h2><div id="module-preferences"><label><input type="checkbox" value="timeline" checked> 今日时间线</label><label><input type="checkbox" value="tasks" checked> 今日任务</label><label><input type="checkbox" value="goals" checked> 目标动态</label><label><input type="checkbox" value="digest" checked> 今日简报</label><label><input type="checkbox" value="inbox" checked> 待整理</label></div></article><article class="settings-card"><h2>数据备份</h2><p>本地数据只保存在当前浏览器，建议定期导出备份。</p><div class="settings-actions"><button class="primary-button" type="button" data-action="export-data">导出 JSON</button><button class="secondary-button" type="button" data-action="choose-import">导入备份</button><button class="secondary-button" type="button" data-action="clear-data">清空数据</button><input id="backup-input" type="file" accept="application/json" hidden><div id="import-preview" class="status-note" aria-live="polite"></div></div></article><article class="settings-card"><h2>回收站</h2><div id="trash-list"></div></article></div>
           <button class="secondary-button nav-back" type="button">返回今日</button>
         </section>
       </main>
     </div>
 
+    <dialog id="goal-dialog" class="capture-dialog" aria-labelledby="goal-dialog-title">
+      <form method="dialog" id="goal-form"><header class="dialog-header"><div><p class="section-kicker">GOAL</p><h2 id="goal-dialog-title">新建目标</h2></div><button class="icon-button" type="button" data-action="close-dialog" data-dialog="goal-dialog" aria-label="关闭"><svg><use href="#icon-close"></use></svg></button></header><label for="goal-title">目标名称</label><input id="goal-title" required placeholder="例如：完成本地 M1"><label for="goal-completion-criteria">完成标准</label><input id="goal-completion-criteria" placeholder="如何判断它完成？"><label for="goal-description">说明</label><textarea id="goal-description" rows="3"></textarea><footer class="dialog-footer"><button class="secondary-button" type="button" data-action="close-dialog" data-dialog="goal-dialog">取消</button><button class="primary-button" type="submit">保存目标</button></footer></form>
+    </dialog>
+
+    <dialog id="search-dialog" class="capture-dialog" aria-labelledby="search-dialog-title">
+      <form method="dialog"><header class="dialog-header"><div><p class="section-kicker">SEARCH</p><h2 id="search-dialog-title">搜索你的信息</h2></div><button class="icon-button" type="button" data-action="close-dialog" data-dialog="search-dialog" aria-label="关闭"><svg><use href="#icon-close"></use></svg></button></header><input id="global-search-input" type="search" placeholder="至少输入两个字"><div id="global-search-results" class="inbox-page-list"></div></form>
+    </dialog>
+    <dialog id="item-dialog" class="capture-dialog" aria-labelledby="item-dialog-title">
+      <form method="dialog" id="item-form"><header class="dialog-header"><div><p class="section-kicker">EDIT ITEM</p><h2 id="item-dialog-title">编辑内容</h2></div><button class="icon-button" type="button" data-action="close-dialog" data-dialog="item-dialog" aria-label="关闭"><svg><use href="#icon-close"></use></svg></button></header><input id="item-id" type="hidden"><label for="item-title">标题</label><input id="item-title" required><label for="item-content">内容</label><textarea id="item-content" rows="4"></textarea><label for="item-kind">类型</label><select id="item-kind"><option value="note">想法</option><option value="task">任务</option><option value="resource">资料</option></select><footer class="dialog-footer"><button class="secondary-button" type="button" data-action="close-dialog" data-dialog="item-dialog">取消</button><button class="primary-button" type="submit">保存修改</button></footer></form>
+    </dialog>
+    <dialog id="milestone-dialog" class="capture-dialog" aria-labelledby="milestone-dialog-title">
+      <form method="dialog" id="milestone-form"><header class="dialog-header"><div><p class="section-kicker">MILESTONE</p><h2 id="milestone-dialog-title">新增里程碑</h2></div><button class="icon-button" type="button" data-action="close-dialog" data-dialog="milestone-dialog" aria-label="关闭"><svg><use href="#icon-close"></use></svg></button></header><label for="milestone-title">里程碑名称</label><input id="milestone-title" required placeholder="例如：建立本地数据层"><footer class="dialog-footer"><button class="secondary-button" type="button" data-action="close-dialog" data-dialog="milestone-dialog">取消</button><button class="primary-button" type="submit">保存里程碑</button></footer></form>
+    </dialog>
+    <dialog id="project-dialog" class="capture-dialog" aria-labelledby="project-dialog-title">
+      <form method="dialog" id="project-form"><header class="dialog-header"><div><p class="section-kicker">PROJECT</p><h2 id="project-dialog-title">新建项目</h2></div><button class="icon-button" type="button" data-action="close-dialog" data-dialog="project-dialog" aria-label="关闭"><svg><use href="#icon-close"></use></svg></button></header><label for="project-title">项目名称</label><input id="project-title" required placeholder="例如：整理访谈资料"><label for="project-description">说明</label><textarea id="project-description" rows="3"></textarea><footer class="dialog-footer"><button class="secondary-button" type="button" data-action="close-dialog" data-dialog="project-dialog">取消</button><button class="primary-button" type="submit">保存项目</button></footer></form>
+    </dialog>
     <dialog id="capture-dialog" class="capture-dialog" aria-labelledby="capture-title">
       <form method="dialog" id="capture-form">
         <header class="dialog-header">

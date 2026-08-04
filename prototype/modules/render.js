@@ -104,12 +104,20 @@ export function renderToday(data, now = new Date().toISOString()) {
 
 export function renderInbox(data) {
   const items = data.items.filter((item) => !item.deletedAt);
-  return items.length ? items.map((item) => inboxItem(item, data)).join("") : renderEmptyState("收件箱是空的", "快速记录一条内容开始整理");
+  return items.length ? items.map((item) => `<div class="inbox-page-row"><input type="checkbox" data-item-select="${escapeHtml(item.id)}" aria-label="选择 ${escapeHtml(item.title)}">${inboxItem(item, data)}</div>`).join("") : renderEmptyState("收件箱是空的", "快速记录一条内容开始整理");
 }
 
-export function renderGoals(data) {
+export function renderGoals(data, selectedGoalId = null) {
   const goals = data.goals.filter((goal) => !goal.deletedAt);
-  return goals.length ? goals.map((goal) => goalPanel(goal, data, false)).join("") : renderEmptyState("还没有目标", "先建立一个可验证的方向");
+  if (!goals.length) return renderEmptyState("还没有目标", "先建立一个可验证的方向");
+  const selected = goals.find((goal) => goal.id === selectedGoalId) || goals[0];
+  const milestones = data.milestones.filter((milestone) => milestone.goalId === selected.id && !milestone.deletedAt).sort((a, b) => a.order - b.order);
+  const projects = data.projects.filter((project) => project.goalId === selected.id && !project.deletedAt);
+  const progress = calculateGoalProgress(milestones);
+  return `<div class="goal-list">${goals.map((goal) => {
+    const goalMilestones = data.milestones.filter((milestone) => milestone.goalId === goal.id);
+    return `<button class="goal-list-item${goal.id === selected.id ? " is-active" : ""}" type="button" data-action="open-goal" data-goal-id="${escapeHtml(goal.id)}" data-goal-title="${escapeHtml(goal.title)}"><span>${escapeHtml(goal.title)}</span><b>${calculateGoalProgress(goalMilestones)}%</b><small>${escapeHtml(goal.status === "active" ? "进行中" : goal.status)}</small></button>`;
+  }).join("")}</div><div class="goal-detail-page" id="goal-detail"><div class="goal-detail-heading"><div><p class="section-kicker">GOAL DETAIL</p><h2>${escapeHtml(selected.title)}</h2><p>${escapeHtml(selected.description || "")}</p></div><strong>${progress}%</strong></div><div class="goal-progress"><i style="width:${progress}%"></i></div><div class="goal-detail-actions"><button class="primary-button" type="button" data-action="create-milestone">+ 里程碑</button><button class="secondary-button" type="button" data-action="create-project">+ 项目</button><button class="secondary-button" type="button" data-action="toggle-goal-status">${selected.status === "paused" ? "恢复目标" : "暂停目标"}</button></div><div class="milestone-list">${milestones.length ? milestones.map((milestone) => `<label class="milestone-row"><input type="checkbox" data-action="toggle-milestone" data-milestone-id="${escapeHtml(milestone.id)}" ${milestone.done ? "checked" : ""}><span>${escapeHtml(milestone.title)}</span></label>`).join("") : renderEmptyState("还没有里程碑", "拆一个可验证的阶段")}</div><div class="project-list"><p class="section-kicker">PROJECTS</p>${projects.length ? projects.map((project) => `<article class="project-row"><strong>${escapeHtml(project.title)}</strong><span>${escapeHtml(project.description || "独立项目")}</span></article>`).join("") : `<p class="muted-copy">还没有关联项目。</p>`}</div></div>`;
 }
 
 export function renderLibrary(data) {
