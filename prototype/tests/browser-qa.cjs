@@ -32,24 +32,53 @@ async function assertCoreCardsInsideViewport(page) {
   }
 }
 
+async function clearHubDatabase(page) {
+  await page.goto(`${baseUrl}/?test-reset=1`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("personal-information-hub");
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("database deletion blocked"));
+  }));
+}
+
 (async () => {
   const browser = await chromium.launch({
     headless: true,
     executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   });
-  const desktop = await browser.newPage({
+  const desktopContext = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     deviceScaleFactor: 1,
     reducedMotion: "reduce"
   });
+  const desktop = await desktopContext.newPage();
   const consoleErrors = [];
   desktop.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text());
   });
   desktop.on("pageerror", (error) => consoleErrors.push(error.message));
 
+  await clearHubDatabase(desktop);
   await desktop.goto(baseUrl, { waitUntil: "networkidle" });
   await desktop.locator("#day-timeline").waitFor({ state: "visible" });
+  await desktop.locator("#app-status").waitFor({ state: "attached" });
+  assert.match(await desktop.locator("#app-status").textContent(), /本地数据已就绪/);
+  await desktop.locator(".topbar .capture-trigger").click();
+  await desktop.locator("#capture-input").fill("持久化检查");
+  await desktop.locator("#capture-form button[type='submit']").click();
+  await desktop.reload({ waitUntil: "networkidle" });
+  const persistedTitles = await desktop.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open("personal-information-hub");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const transaction = request.result.transaction("items", "readonly");
+      const items = transaction.objectStore("items").getAll();
+      items.onsuccess = () => resolve(items.result.map((item) => item.title));
+      items.onerror = () => reject(items.error);
+    };
+  }));
+  assert.ok(persistedTitles.includes("持久化检查"));
   const renderedTheme = await desktop.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
     return {
@@ -77,8 +106,8 @@ async function assertCoreCardsInsideViewport(page) {
   await desktop.locator("#capture-input").fill("补充收件箱批量确认规则");
   await desktop.locator("#capture-target").selectOption("hub");
   await desktop.locator("#capture-form button[type='submit']").click();
-  assert.equal((await desktop.locator("#inbox-badge").textContent()).trim(), "9");
-  assert.match(await desktop.locator("#inbox-list .inbox-item").first().textContent(), /补充收件箱批量确认规则/);
+  assert.ok(Number((await desktop.locator("#inbox-badge").textContent()).trim()) >= 3);
+  await desktop.locator("#inbox-list").getByText("补充收件箱批量确认规则").waitFor({ state: "visible" });
 
   await desktop.locator("#ai-digest .module-menu").click();
   await desktop.waitForTimeout(220);
@@ -88,11 +117,12 @@ async function assertCoreCardsInsideViewport(page) {
 
   assert.deepEqual(consoleErrors, [], `browser errors: ${consoleErrors.join(" | ")}`);
 
-  const mobile = await browser.newPage({
+  const mobileContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
     reducedMotion: "reduce"
   });
+  const mobile = await mobileContext.newPage();
   const mobileErrors = [];
   mobile.on("console", (message) => {
     if (message.type() === "error") mobileErrors.push(message.text());

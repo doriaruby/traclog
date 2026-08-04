@@ -1,3 +1,7 @@
+import { createItem } from "./modules/model.js";
+import { createSeedData } from "./modules/seed.js";
+import { initializeDatabase, loadHubData, openHubDatabase, putRecord } from "./modules/database.js";
+
 export function computeTaskSummary(tasks) {
   const done = tasks.filter((task) => task.done).length;
   const total = tasks.length;
@@ -39,6 +43,32 @@ if (typeof document !== "undefined") {
   let inboxCount = 8;
   let toastTimer;
   let toastActionHandler;
+  let hubDatabase;
+  let hubData;
+
+  function setAppStatus(message) {
+    const status = document.querySelector("#app-status");
+    if (status) status.textContent = message;
+  }
+
+  async function bootDatabase() {
+    try {
+      hubDatabase = await openHubDatabase();
+      await initializeDatabase(hubDatabase, createSeedData(new Date().toISOString()));
+      hubData = await loadHubData(hubDatabase);
+      setAppStatus("本地数据已就绪");
+      const inboxItems = hubData.items.filter((item) => item.status === "inbox" && !item.deletedAt);
+      updateInboxCount(inboxItems.length);
+    } catch (error) {
+      setAppStatus("本地数据无法打开，请重试");
+      showToast("本地数据无法打开，请重试", "重试", () => window.location.reload());
+      return null;
+    }
+  }
+
+  const databaseReady = new URLSearchParams(window.location.search).has("test-reset")
+    ? Promise.resolve(null)
+    : bootDatabase();
 
   function showToast(message, actionLabel = "", actionHandler = null) {
     window.clearTimeout(toastTimer);
@@ -198,7 +228,7 @@ if (typeof document !== "undefined") {
     return wrapper;
   }
 
-  captureForm.addEventListener("submit", (event) => {
+  captureForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const item = createCaptureItem(captureInput.value, selectedCaptureType, captureTarget.value);
     if (!item.title) {
@@ -207,13 +237,28 @@ if (typeof document !== "undefined") {
       return;
     }
 
-    const element = buildInboxItem(item);
-    inboxList.prepend(element);
-    updateInboxCount(inboxCount + 1);
-    captureInput.value = "";
-    captureTarget.value = "inbox";
-    closeCaptureDialog();
-    showToast("已保存到收件箱", "查看", () => switchView("inbox"));
+    try {
+      await databaseReady;
+      const storedItem = createItem({
+        kind: selectedCaptureType,
+        title: item.title,
+        status: selectedCaptureType === "task" ? "open" : "inbox",
+        source: "manual",
+        now: new Date().toISOString()
+      });
+      await putRecord(hubDatabase, "items", storedItem);
+      hubData.items.push(storedItem);
+      const element = buildInboxItem(item);
+      inboxList.prepend(element);
+      updateInboxCount(inboxCount + 1);
+      captureInput.value = "";
+      captureTarget.value = "inbox";
+      closeCaptureDialog();
+      showToast("已保存到收件箱", "查看", () => switchView("inbox"));
+    } catch (error) {
+      setAppStatus("保存失败，请重试");
+      showToast("保存失败，请重试");
+    }
   });
 
   captureInput.addEventListener("keydown", (event) => {
